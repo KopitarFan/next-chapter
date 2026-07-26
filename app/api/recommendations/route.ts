@@ -84,7 +84,7 @@ function classifyBook(categories: string[], description: string) {
   );
   const nonfictionCategory = !explicitFiction && (
     explicitNonfiction ||
-    /\bbiography\b|\bmemoir\b|\bhistory\b|\bscience\b|\bpsychology\b|\bbusiness\b|\bself-help\b|\btrue crime\b|\bphilosophy\b|\breligion\b|\btravel\b|\bpolitics\b|\bsocial science\b/.test(categoryText)
+    /\bbiography\b|\bmemoir\b|\bhistory\b|\bscience\b|\bpsychology\b|\bbusiness\b|\bself-help\b|\btrue crime\b|\bphilosophy\b|\breligion\b|\btravel\b|\bpolitics\b|\bsocial science\b|\bliterary criticism\b|\bcriticism\b|\blanguage arts\b|\breference\b|\bstudy aids\b|\beducation\b/.test(categoryText)
   );
 
   if (explicitFiction || nonfictionCategory) {
