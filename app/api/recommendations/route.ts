@@ -76,11 +76,16 @@ function inferMoods(description: string, categories: string[]) {
 
 function classifyBook(title: string, categories: string[], description: string) {
   const categoryText = categories.join(" ").toLowerCase();
+  const categoryValues = categories.map((category) => category.toLowerCase());
   const descriptionText = description.toLowerCase();
   const titleText = title.toLowerCase();
   const children = /juvenile|children|young adult|middle grade|picture book/.test(categoryText);
   const referenceWork = /\bencyclop(?:edia|aedia)\b|\bdictionary\b|\bhandbook\b|\bbibliography\b|\bcritical companion\b|\breader'?s guide\b|\breference guide\b/.test(`${titleText} ${descriptionText}`);
-  if (referenceWork) {
+  const strongNonfictionCategory = categoryValues.some((category) =>
+    /^(literary criticism|reference|social science|history|biography|autobiography|education|study aids|language arts)\b/.test(category)
+    || /^science\s*\//.test(category),
+  );
+  if (referenceWork || strongNonfictionCategory) {
     return { children, fiction: false, nonfiction: true };
   }
   const explicitNonfiction = /\bnon[\s-]?fiction\b/.test(categoryText);
