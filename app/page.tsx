@@ -14,6 +14,9 @@ type Recommendation = {
   score?: number;
   source?: string;
   externalUrl?: string;
+  rating?: number;
+  ratingsCount?: number;
+  communityLabel?: string;
 };
 
 type LibraryBook = {
@@ -320,6 +323,7 @@ export default function Home() {
     nonfiction: false,
     children: false,
   });
+  const [popularity, setPopularity] = useState<"low" | "balanced" | "high">("balanced");
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [feedback, setFeedback] = useState<FeedbackEntry[]>([]);
@@ -400,6 +404,7 @@ export default function Home() {
           offset,
           limit: resultLimit,
           contentFilters,
+          popularity,
         }),
       });
       if (!response.ok) throw new Error("Catalog unavailable");
@@ -601,6 +606,19 @@ export default function Home() {
                 <p className="filter-warning">Turn on Fiction or Non-fiction to generate recommendations.</p>
               )}
             </div>
+            <div className="popularity-control">
+              <div>
+                <span>POPULARITY INFLUENCE</span>
+                <small>How much should other readers affect your ranking?</small>
+              </div>
+              <div className="segmented" role="group" aria-label="Popularity influence">
+                {(["low", "balanced", "high"] as const).map((level) => (
+                  <button key={level} className={popularity === level ? "active" : ""} onClick={() => setPopularity(level)}>
+                    {level}
+                  </button>
+                ))}
+              </div>
+            </div>
             <button className="primary reveal" onClick={reveal} disabled={!contentFilters.fiction && !contentFilters.nonfiction}>
               Read my taste <span>✦</span>
             </button>
@@ -641,6 +659,17 @@ export default function Home() {
                   <div className="score"><strong>{book.score}%</strong><span>taste match</span></div>
                   <h3>{book.title}</h3>
                   <p className="byline">{book.author} · Narrated by {book.narrator}</p>
+                  {book.rating && book.ratingsCount ? (
+                    <div className="community-rating">
+                      <strong>{book.rating.toFixed(1)} <span>★</span></strong>
+                      <p>{book.ratingsCount.toLocaleString()} ratings</p>
+                      <small>{book.communityLabel}</small>
+                    </div>
+                  ) : book.source ? (
+                    <div className="community-rating muted">
+                      <strong>—</strong><p>No reliable consensus</p><small>Limited rating data</small>
+                    </div>
+                  ) : null}
                   <p className="reason">{book.description}</p>
                   {library.length > 0 && (
                     <p className="library-reason">

@@ -12,6 +12,7 @@ type RequestBody = {
     nonfiction?: boolean;
     children?: boolean;
   };
+  popularity?: "low" | "balanced" | "high";
 };
 
 type GoogleVolume = {
@@ -42,6 +43,9 @@ type Candidate = {
   score: number;
   source: "Google Books" | "Google Books + Spotify";
   externalUrl: string;
+  rating?: number;
+  ratingsCount?: number;
+  communityLabel?: string;
 };
 
 const accents = ["violet", "coral", "lime", "blue", "gold"];
@@ -92,6 +96,22 @@ function classifyBook(categories: string[], description: string) {
     /\bmemoir\b|\bbiography\b|\btrue story\b|\bresearch\b|\bguide\b|\bhistory of\b|\bjournalist\b|\bscientist\b/.test(descriptionText)
   );
   return { children, fiction: fictionFromDescription, nonfiction: nonfictionFromDescription };
+}
+
+function communitySignal(rating: number | undefined, count: number | undefined, influence: "low" | "balanced" | "high") {
+  if (!rating || !count) return { boost: 0, weightedRating: undefined, label: "Limited rating data" };
+  const catalogAverage = 4;
+  const confidenceThreshold = 50;
+  const weightedRating = ((count / (count + confidenceThreshold)) * rating)
+    + ((confidenceThreshold / (count + confidenceThreshold)) * catalogAverage);
+  const maximumBoost = influence === "low" ? 4 : influence === "high" ? 14 : 8;
+  const boost = Math.max(0, Math.min(maximumBoost, ((weightedRating - 3) / 2) * maximumBoost));
+  const label = count >= 1000
+    ? "Strong reader consensus"
+    : count >= 100
+      ? "Established reader signal"
+      : "Early reader signal";
+  return { boost: Math.round(boost * 10) / 10, weightedRating, label };
 }
 
 async function googleSearch(query: string, startIndex: number, maxResults: number) {
@@ -189,6 +209,7 @@ export async function POST(request: Request) {
       nonfiction: body.contentFilters?.nonfiction ?? false,
       children: body.contentFilters?.children ?? false,
     };
+    const popularity = body.popularity ?? "balanced";
     const queries = [
       favoriteGenres[0] ? `subject:${favoriteGenres[0]}` : "",
       favoriteGenres[1] ? `subject:${favoriteGenres[1]}` : selectedMoods.join(" "),
@@ -221,7 +242,7 @@ export async function POST(request: Request) {
       const authorScore = (info.authors ?? []).some((author) =>
         (body.authors ?? []).some((favorite) => normalize(author) === normalize(favorite)),
       ) ? 10 : 0;
-      const ratingScore = Math.min(8, Math.round((info.averageRating ?? 0) * 1.5));
+      const community = communitySignal(info.averageRating, info.ratingsCount, popularity);
       candidates.push({
         id: volume.id,
         title,
@@ -232,9 +253,12 @@ export async function POST(request: Request) {
         mood: inferredMoods.length ? inferredMoods : selectedMoods.slice(0, 2),
         description: description.length > 240 ? `${description.slice(0, 237)}…` : description,
         accent: accents[candidates.length % accents.length],
-        score: Math.min(94, 61 + moodScore + genreScore + authorScore + ratingScore),
+        score: Math.min(94, Math.round(61 + moodScore + genreScore + authorScore + community.boost)),
         source: "Google Books",
         externalUrl: info.infoLink ?? info.previewLink ?? `https://books.google.com/books?id=${volume.id}`,
+        rating: info.averageRating,
+        ratingsCount: info.ratingsCount,
+        communityLabel: community.label,
       });
     }
 
