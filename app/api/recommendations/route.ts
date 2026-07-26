@@ -71,11 +71,27 @@ function inferMoods(description: string, categories: string[]) {
 }
 
 function classifyBook(categories: string[], description: string) {
-  const value = `${categories.join(" ")} ${description}`.toLowerCase();
-  const children = /juvenile|children|young adult|middle grade|picture book/.test(value);
-  const fiction = /fiction|fantasy|mystery|romance|horror|thriller|novel|stories|science fiction/.test(value);
-  const nonfiction = /nonfiction|non-fiction|biography|memoir|history|science|psychology|business|self-help|true crime|philosophy|religion|travel|politics|social science/.test(value);
-  return { children, fiction, nonfiction: nonfiction && !fiction };
+  const categoryText = categories.join(" ").toLowerCase();
+  const descriptionText = description.toLowerCase();
+  const children = /juvenile|children|young adult|middle grade|picture book/.test(categoryText);
+  const explicitNonfiction = /\bnon[\s-]?fiction\b/.test(categoryText);
+  const explicitFiction = !explicitNonfiction && (
+    /\bfiction\b|\bfantasy\b|\bmystery\b|\bromance\b|\bhorror\b|\bthriller\b/.test(categoryText)
+  );
+  const nonfictionCategory = !explicitFiction && (
+    explicitNonfiction ||
+    /\bbiography\b|\bmemoir\b|\bhistory\b|\bscience\b|\bpsychology\b|\bbusiness\b|\bself-help\b|\btrue crime\b|\bphilosophy\b|\breligion\b|\btravel\b|\bpolitics\b|\bsocial science\b/.test(categoryText)
+  );
+
+  if (explicitFiction || nonfictionCategory) {
+    return { children, fiction: explicitFiction, nonfiction: nonfictionCategory };
+  }
+
+  const fictionFromDescription = /\bnovel\b|\bfantasy\b|\bmystery\b|\bromance\b|\bhorror\b|\bthriller\b|\bfictional\b/.test(descriptionText);
+  const nonfictionFromDescription = !fictionFromDescription && (
+    /\bmemoir\b|\bbiography\b|\btrue story\b|\bresearch\b|\bguide\b|\bhistory of\b|\bjournalist\b|\bscientist\b/.test(descriptionText)
+  );
+  return { children, fiction: fictionFromDescription, nonfiction: nonfictionFromDescription };
 }
 
 async function googleSearch(query: string, startIndex: number, maxResults: number) {
