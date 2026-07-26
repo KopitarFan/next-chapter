@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, useMemo, useState } from "react";
+import { ChangeEvent, useEffect, useMemo, useState } from "react";
 
 type Recommendation = {
   title: string;
@@ -212,6 +212,7 @@ const genreOptions = [
   "Horror",
   "Humor",
 ];
+const storageKey = "next-chapter-state-v1";
 
 function splitCSVLine(line: string) {
   const values: string[] = [];
@@ -327,6 +328,41 @@ export default function Home() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [feedback, setFeedback] = useState<FeedbackEntry[]>([]);
+  const [storageReady, setStorageReady] = useState(false);
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(storageKey);
+      if (stored) {
+        const state = JSON.parse(stored) as {
+          library?: LibraryBook[];
+          libraryName?: string;
+          feedback?: FeedbackEntry[];
+          saved?: string[];
+        };
+        const restoredLibrary = Array.isArray(state.library) ? state.library : [];
+        setLibrary(restoredLibrary);
+        setLibraryCount(restoredLibrary.length);
+        setLibraryName(state.libraryName ?? "");
+        setFeedback(Array.isArray(state.feedback) ? state.feedback : []);
+        setSaved(Array.isArray(state.saved) ? state.saved : []);
+      }
+    } catch {
+      window.localStorage.removeItem(storageKey);
+    } finally {
+      setStorageReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!storageReady) return;
+    window.localStorage.setItem(storageKey, JSON.stringify({
+      library,
+      libraryName,
+      feedback,
+      saved,
+    }));
+  }, [storageReady, library, libraryName, feedback, saved]);
 
   const tasteSignals = useMemo(() => ({
     authors: topSignals(library, "authors"),
@@ -460,6 +496,17 @@ export default function Home() {
     setFeedback((current) => current.filter((_, itemIndex) => itemIndex !== index));
   }
 
+  function forgetSavedData() {
+    window.localStorage.removeItem(storageKey);
+    setLibrary([]);
+    setLibraryCount(0);
+    setLibraryName("");
+    setFeedback([]);
+    setSaved([]);
+    setLiveRecommendations([]);
+    setCatalogStatus("idle");
+  }
+
   return (
     <main>
       <div className="ambient ambient-one" />
@@ -535,24 +582,30 @@ export default function Home() {
         </div>
         {importError && <p className="import-error">{importError}</p>}
         {library.length > 0 && (
-          <div className="library-profile">
-            <div>
+          <>
+            <div className="library-profile">
+              <div>
               <span>FINISHED</span>
               <strong>{tasteSignals.finished || "—"}</strong>
-            </div>
-            <div>
+              </div>
+              <div>
               <span>TOP AUTHORS</span>
               <p>{tasteSignals.authors.join(" · ") || "Not included in export"}</p>
-            </div>
-            <div>
+              </div>
+              <div>
               <span>FAVORITE NARRATORS</span>
               <p>{tasteSignals.narrators.join(" · ") || "Not included in export"}</p>
-            </div>
-            <div>
+              </div>
+              <div>
               <span>GENRE SIGNALS</span>
               <p>{tasteSignals.genres.join(" · ") || "Not included in export"}</p>
+              </div>
             </div>
-          </div>
+            <div className="local-save-note">
+              <span><i /> Library and feedback saved on this device</span>
+              <button onClick={forgetSavedData}>Forget saved data</button>
+            </div>
+          </>
         )}
 
         {step !== "welcome" && (

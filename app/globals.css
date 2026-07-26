@@ -101,6 +101,10 @@ h2 { font-size: clamp(38px, 5vw, 66px); line-height: 1; letter-spacing: -.045em;
 .library-profile span { color: var(--lime); font-size: 8px; letter-spacing: .15em; }
 .library-profile strong { font-size: 26px; margin-top: 6px; }
 .library-profile p { color: #c1bfd2; font-size: 11px; line-height: 1.5; margin: 8px 0 0; }
+.local-save-note { display: flex; align-items: center; justify-content: space-between; padding: 10px 4px 0; color: #73758e; font-size: 9px; }
+.local-save-note i { display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 8px rgba(215,255,109,.6); }
+.local-save-note button { border: 0; background: transparent; color: var(--lavender); font-size: 9px; cursor: pointer; }
+.local-save-note button:hover { color: var(--coral); }
 .taste-panel { margin-top: 22px; border: 1px solid var(--line); background: linear-gradient(135deg, rgba(27,28,69,.9), rgba(14,15,38,.88)); border-radius: 24px; padding: 35px; }
 .taste-header { display: flex; justify-content: space-between; align-items: end; }
 .taste-header h2 { font-size: 38px; }
@@ -248,6 +252,7 @@ footer .brand-mark { width: 28px; height: 28px; font-size: 11px; }
   .segmented button { min-width: 0; }
   .library-profile { grid-template-columns: 1fr; }
   .library-profile > div { border-right: 0; border-bottom: 1px solid var(--line); }
+  .local-save-note { align-items: flex-start; flex-direction: column; gap: 9px; }
   .result-card { display: block; }
   .mini-cover { min-height: 270px; }
   .transparency { flex-direction: column; gap: 12px; }
