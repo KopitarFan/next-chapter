@@ -188,6 +188,20 @@ const catalog: Recommendation[] = [
 ];
 
 const moodOptions = ["immersive", "clever", "hopeful", "atmospheric", "witty", "tense"];
+const genreOptions = [
+  "Science fiction",
+  "Fantasy",
+  "Mystery",
+  "Thriller",
+  "Historical fiction",
+  "Literary fiction",
+  "Biography",
+  "History",
+  "Science",
+  "Romance",
+  "Horror",
+  "Humor",
+];
 
 function splitCSVLine(line: string) {
   const values: string[] = [];
@@ -262,8 +276,11 @@ function topSignals(library: LibraryBook[], field: "authors" | "narrators" | "ge
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([value]) => value);
 }
 
-function scoreBook(book: Recommendation, moods: string[], maxHours: number, library: LibraryBook[]) {
+function scoreBook(book: Recommendation, moods: string[], genres: string[], maxHours: number, library: LibraryBook[]) {
   const moodScore = book.mood.filter((m) => moods.includes(m)).length * 12;
+  const selectedGenreScore = genres.some((genre) =>
+    book.genre.toLowerCase().includes(genre.toLowerCase()) || genre.toLowerCase().includes(book.genre.toLowerCase()),
+  ) ? 16 : 0;
   const lengthScore = book.hours <= maxHours ? 9 : Math.max(-10, 9 - (book.hours - maxHours) * 2);
   const affinity = [...book.title].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 11;
   const favoriteAuthors = topSignals(library, "authors", 6).map((item) => item.toLowerCase());
@@ -274,12 +291,13 @@ function scoreBook(book: Recommendation, moods: string[], maxHours: number, libr
   const genreScore = favoriteGenres.some((genre) =>
     book.genre.toLowerCase().includes(genre) || genre.includes(book.genre.toLowerCase()),
   ) ? 12 : 0;
-  return Math.min(98, 61 + moodScore + lengthScore + affinity + authorScore + narratorScore + genreScore);
+  return Math.min(98, 61 + moodScore + selectedGenreScore + lengthScore + affinity + authorScore + narratorScore + genreScore);
 }
 
 export default function Home() {
   const [step, setStep] = useState<"welcome" | "taste" | "results">("welcome");
   const [moods, setMoods] = useState<string[]>(["immersive", "clever"]);
+  const [genres, setGenres] = useState<string[]>(["Science fiction", "Fantasy"]);
   const [maxHours, setMaxHours] = useState(16);
   const [libraryCount, setLibraryCount] = useState(0);
   const [libraryName, setLibraryName] = useState("");
@@ -301,9 +319,9 @@ export default function Home() {
     () =>
       catalog
         .filter((book) => !library.some((owned) => owned.title.toLowerCase() === book.title.toLowerCase()))
-        .map((book) => ({ ...book, score: scoreBook(book, moods, maxHours, library) }))
+        .map((book) => ({ ...book, score: scoreBook(book, moods, genres, maxHours, library) }))
         .sort((a, b) => b.score - a.score),
-    [moods, maxHours, library],
+    [moods, genres, maxHours, library],
   );
 
   function importLibrary(event: ChangeEvent<HTMLInputElement>) {
@@ -334,6 +352,12 @@ export default function Home() {
     );
   }
 
+  function toggleGenre(genre: string) {
+    setGenres((current) =>
+      current.includes(genre) ? current.filter((item) => item !== genre) : [...current, genre],
+    );
+  }
+
   function begin() {
     setStep("taste");
     requestAnimationFrame(() => document.querySelector("#recommender")?.scrollIntoView({ behavior: "smooth" }));
@@ -351,7 +375,7 @@ export default function Home() {
           moods,
           maxHours,
           ownedTitles: library.map((book) => book.title),
-          genres: tasteSignals.genres,
+          genres: [...new Set([...genres, ...tasteSignals.genres])],
           authors: tasteSignals.authors,
           narrators: tasteSignals.narrators,
         }),
@@ -485,6 +509,19 @@ export default function Home() {
                   {mood}<span>{moods.includes(mood) ? "✓" : "+"}</span>
                 </button>
               ))}
+            </div>
+            <div className="genre-picker">
+              <div className="picker-label">
+                <span>GENRES</span>
+                <small>Choose as many as you like</small>
+              </div>
+              <div className="genre-list">
+                {genreOptions.map((genre) => (
+                  <button key={genre} className={genres.includes(genre) ? "active" : ""} onClick={() => toggleGenre(genre)}>
+                    <span>{genre}</span><b>{genres.includes(genre) ? "✓" : "+"}</b>
+                  </button>
+                ))}
+              </div>
             </div>
             <button className="primary reveal" onClick={reveal}>
               Read my taste <span>✦</span>
