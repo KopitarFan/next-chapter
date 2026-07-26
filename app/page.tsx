@@ -13,6 +13,14 @@ type Recommendation = {
   accent: string;
 };
 
+type LibraryBook = {
+  title: string;
+  authors: string[];
+  narrators: string[];
+  genres: string[];
+  finished: boolean;
+};
+
 const catalog: Recommendation[] = [
   {
     title: "The Will of the Many",
@@ -78,12 +86,93 @@ const catalog: Recommendation[] = [
 
 const moodOptions = ["immersive", "clever", "hopeful", "atmospheric", "witty", "tense"];
 
-function scoreBook(book: Recommendation, moods: string[], maxHours: number, lastBook: string) {
+function splitCSVLine(line: string) {
+  const values: string[] = [];
+  let value = "";
+  let quoted = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const character = line[index];
+    if (character === '"') {
+      if (quoted && line[index + 1] === '"') {
+        value += '"';
+        index += 1;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (character === "," && !quoted) {
+      values.push(value.trim());
+      value = "";
+    } else {
+      value += character;
+    }
+  }
+  values.push(value.trim());
+  return values;
+}
+
+function asList(value: unknown) {
+  if (Array.isArray(value)) return value.map(String).filter(Boolean);
+  return String(value ?? "")
+    .split(/\s*(?:;|\||,|\/)\s*/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function normalizeBook(record: Record<string, unknown>): LibraryBook {
+  const entries = Object.fromEntries(
+    Object.entries(record).map(([key, value]) => [key.toLowerCase().replace(/[^a-z0-9]/g, ""), value]),
+  );
+  const first = (...keys: string[]) => keys.map((key) => entries[key]).find((value) => value != null && value !== "");
+  const status = String(first("status", "listeningstatus", "state", "finished", "isfinished") ?? "").toLowerCase();
+  return {
+    title: String(first("title", "shorttitle", "booktitle", "name") ?? "").trim(),
+    authors: asList(first("authors", "author", "authorname")),
+    narrators: asList(first("narrators", "narrator", "narratorname")),
+    genres: asList(first("genres", "genre", "categories", "category", "tags")),
+    finished: /finished|complete|completed|true|yes|100/.test(status),
+  };
+}
+
+function parseLibrary(text: string, fileName: string) {
+  if (fileName.toLowerCase().endsWith(".json")) {
+    const parsed = JSON.parse(text);
+    const records = Array.isArray(parsed) ? parsed : parsed.books ?? parsed.items ?? parsed.library ?? [];
+    return (records as Record<string, unknown>[]).map(normalizeBook).filter((book) => book.title);
+  }
+  const lines = text.split(/\r?\n/).filter((line) => line.trim());
+  if (lines.length < 2) return [];
+  const headers = splitCSVLine(lines[0]);
+  return lines
+    .slice(1)
+    .map((line) => {
+      const values = splitCSVLine(line);
+      return normalizeBook(Object.fromEntries(headers.map((header, index) => [header, values[index] ?? ""])));
+    })
+    .filter((book) => book.title);
+}
+
+function topSignals(library: LibraryBook[], field: "authors" | "narrators" | "genres", limit = 3) {
+  const counts = new Map<string, number>();
+  library.forEach((book) => {
+    book[field].forEach((value) => counts.set(value, (counts.get(value) ?? 0) + (book.finished ? 2 : 1)));
+  });
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([value]) => value);
+}
+
+function scoreBook(book: Recommendation, moods: string[], maxHours: number, lastBook: string, library: LibraryBook[]) {
   const moodScore = book.mood.filter((m) => moods.includes(m)).length * 12;
   const lengthScore = book.hours <= maxHours ? 9 : Math.max(-10, 9 - (book.hours - maxHours) * 2);
   const titleSeed = [...lastBook].reduce((sum, char) => sum + char.charCodeAt(0), 0);
   const affinity = (titleSeed + [...book.title].reduce((sum, char) => sum + char.charCodeAt(0), 0)) % 11;
-  return Math.min(98, 71 + moodScore + lengthScore + affinity);
+  const favoriteAuthors = topSignals(library, "authors", 6).map((item) => item.toLowerCase());
+  const favoriteNarrators = topSignals(library, "narrators", 6).map((item) => item.toLowerCase());
+  const favoriteGenres = topSignals(library, "genres", 8).map((item) => item.toLowerCase());
+  const authorScore = favoriteAuthors.some((author) => book.author.toLowerCase().includes(author)) ? 10 : 0;
+  const narratorScore = favoriteNarrators.some((narrator) => book.narrator.toLowerCase().includes(narrator)) ? 8 : 0;
+  const genreScore = favoriteGenres.some((genre) =>
+    book.genre.toLowerCase().includes(genre) || genre.includes(book.genre.toLowerCase()),
+  ) ? 12 : 0;
+  return Math.min(98, 61 + moodScore + lengthScore + affinity + authorScore + narratorScore + genreScore);
 }
 
 export default function Home() {
@@ -93,14 +182,24 @@ export default function Home() {
   const [maxHours, setMaxHours] = useState(16);
   const [libraryCount, setLibraryCount] = useState(0);
   const [libraryName, setLibraryName] = useState("");
+  const [library, setLibrary] = useState<LibraryBook[]>([]);
+  const [importError, setImportError] = useState("");
   const [saved, setSaved] = useState<string[]>([]);
+
+  const tasteSignals = useMemo(() => ({
+    authors: topSignals(library, "authors"),
+    narrators: topSignals(library, "narrators"),
+    genres: topSignals(library, "genres"),
+    finished: library.filter((book) => book.finished).length,
+  }), [library]);
 
   const ranked = useMemo(
     () =>
       catalog
-        .map((book) => ({ ...book, score: scoreBook(book, moods, maxHours, lastBook) }))
+        .filter((book) => !library.some((owned) => owned.title.toLowerCase() === book.title.toLowerCase()))
+        .map((book) => ({ ...book, score: scoreBook(book, moods, maxHours, lastBook, library) }))
         .sort((a, b) => b.score - a.score),
-    [lastBook, moods, maxHours],
+    [lastBook, moods, maxHours, library],
   );
 
   function importLibrary(event: ChangeEvent<HTMLInputElement>) {
@@ -108,10 +207,19 @@ export default function Home() {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      const text = String(reader.result ?? "");
-      const lines = text.split(/\r?\n/).filter(Boolean);
-      setLibraryCount(Math.max(0, lines.length - (file.name.endsWith(".csv") ? 1 : 0)));
-      setLibraryName(file.name);
+      try {
+        const books = parseLibrary(String(reader.result ?? ""), file.name);
+        if (!books.length) throw new Error("No recognizable titles found");
+        setLibrary(books);
+        setLibraryCount(books.length);
+        setLibraryName(file.name);
+        setImportError("");
+      } catch {
+        setLibrary([]);
+        setLibraryCount(0);
+        setLibraryName("");
+        setImportError("We couldn’t read that export. Try an OpenAudible CSV or JSON file.");
+      }
     };
     reader.readAsText(file);
   }
@@ -215,6 +323,27 @@ export default function Home() {
             <b>{libraryCount ? "✓" : "Browse"}</b>
           </label>
         </div>
+        {importError && <p className="import-error">{importError}</p>}
+        {library.length > 0 && (
+          <div className="library-profile">
+            <div>
+              <span>FINISHED</span>
+              <strong>{tasteSignals.finished || "—"}</strong>
+            </div>
+            <div>
+              <span>TOP AUTHORS</span>
+              <p>{tasteSignals.authors.join(" · ") || "Not included in export"}</p>
+            </div>
+            <div>
+              <span>FAVORITE NARRATORS</span>
+              <p>{tasteSignals.narrators.join(" · ") || "Not included in export"}</p>
+            </div>
+            <div>
+              <span>GENRE SIGNALS</span>
+              <p>{tasteSignals.genres.join(" · ") || "Not included in export"}</p>
+            </div>
+          </div>
+        )}
 
         {step !== "welcome" && (
           <div className="taste-panel">
@@ -265,6 +394,14 @@ export default function Home() {
                   <h3>{book.title}</h3>
                   <p className="byline">{book.author} · Narrated by {book.narrator}</p>
                   <p className="reason">{book.description}</p>
+                  {library.length > 0 && (
+                    <p className="library-reason">
+                      ✦ Shaped by {tasteSignals.genres[0] ? `your interest in ${tasteSignals.genres[0]}` : "your library history"}
+                      {tasteSignals.narrators.some((name) => book.narrator.toLowerCase().includes(name.toLowerCase()))
+                        ? " and a narrator you already know"
+                        : ""}.
+                    </p>
+                  )}
                   <div className="pills">
                     {book.mood.slice(0, 2).map((mood) => <span key={mood}>{mood}</span>)}
                     <span>{book.hours}h</span>
@@ -281,7 +418,7 @@ export default function Home() {
           </div>
           <div className="transparency">
             <span>HOW THIS WORKS</span>
-            <p>This prototype ranks a curated catalog using your mood, preferred length, latest title, and imported-library count. The next version will enrich your real Audible metadata and search the live catalog.</p>
+            <p>This prototype now reads titles, authors, narrators, genres, and completion signals from common OpenAudible CSV/JSON exports. It removes books you already own and blends your library affinities with tonight’s mood and preferred length. The catalog itself is still curated rather than live.</p>
           </div>
         </section>
       )}
