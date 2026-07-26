@@ -120,6 +120,20 @@ h2 { font-size: clamp(38px, 5vw, 66px); line-height: 1; letter-spacing: -.045em;
 .genre-list button b { color: var(--lavender); }
 .genre-list button.active { background: rgba(215,255,109,.1); border-color: rgba(215,255,109,.45); color: var(--white); }
 .genre-list button.active b { color: var(--lime); }
+.catalog-gates { border-top: 1px solid var(--line); padding-top: 26px; margin-top: 26px; }
+.toggle-list { display: grid; grid-template-columns: repeat(3,1fr); gap: 9px; }
+.toggle-list button { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 14px; text-align: left; border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: rgba(255,255,255,.025); cursor: pointer; }
+.toggle-list button > span { display: block; }
+.toggle-list button strong, .toggle-list button small { display: block; }
+.toggle-list button strong { color: #b8b7ca; font-size: 11px; }
+.toggle-list button small { color: #6f7088; font-size: 8px; line-height: 1.4; margin-top: 5px; }
+.toggle-list button > i { flex: 0 0 auto; width: 34px; height: 19px; border-radius: 99px; background: #30314e; padding: 3px; transition: .2s ease; }
+.toggle-list button > i b { display: block; width: 13px; height: 13px; border-radius: 50%; background: #85869b; transition: .2s ease; }
+.toggle-list button.active { border-color: rgba(215,255,109,.35); background: rgba(215,255,109,.06); }
+.toggle-list button.active strong { color: var(--white); }
+.toggle-list button.active > i { background: var(--lime); }
+.toggle-list button.active > i b { background: #171324; transform: translateX(15px); }
+.filter-warning { color: var(--coral); font-size: 9px; margin: 11px 2px 0; }
 .reveal { margin: 28px 0 0 auto; display: block; }
 .results { padding-top: 50px; }
 .results-top { display: flex; align-items: end; justify-content: space-between; margin-bottom: 38px; }
@@ -158,9 +172,11 @@ h2 { font-size: clamp(38px, 5vw, 66px); line-height: 1; letter-spacing: -.045em;
 .result-actions button, .result-actions a { border: 1px solid var(--line); background: rgba(255,255,255,.03); border-radius: 12px; padding: 12px 8px; cursor: pointer; font-size: 9px; text-align: center; text-decoration: none; }
 .result-actions a { color: var(--lavender); }
 .result-actions button.saved { color: var(--lime); border-color: rgba(215,255,109,.3); }
-.feedback-actions { display: grid; grid-template-columns: repeat(3,1fr); gap: 5px; margin-top: 7px; }
-.feedback-actions button { border: 0; background: transparent; color: #777991; padding: 8px 2px 3px; font-size: 8px; cursor: pointer; }
-.feedback-actions button:hover { color: var(--coral); }
+.feedback-actions { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.feedback-actions button { min-height: 42px; display: flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid rgba(184,169,255,.14); border-radius: 10px; background: rgba(255,255,255,.025); color: #aaa9bf; padding: 8px 5px; font-size: 9px; font-weight: 650; cursor: pointer; line-height: 1.15; }
+.feedback-actions button span { color: var(--lavender); font-size: 12px; }
+.feedback-actions button:hover { color: var(--white); border-color: rgba(255,107,104,.45); background: rgba(255,107,104,.07); }
+.feedback-actions button:hover span { color: var(--coral); }
 .feedback-history { margin-top: 22px; display: grid; grid-template-columns: 160px 1fr; gap: 20px; border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; background: rgba(255,255,255,.02); }
 .feedback-history > span { color: var(--lavender); font-size: 8px; letter-spacing: .15em; padding-top: 6px; }
 .feedback-history > div { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -212,6 +228,7 @@ footer .brand-mark { width: 28px; height: 28px; font-size: 11px; }
   .length { width: 100%; }
   .mood-list button { min-width: calc(50% - 5px); }
   .picker-label { align-items: flex-start; flex-direction: column; gap: 5px; }
+  .toggle-list { grid-template-columns: 1fr; }
   .library-profile { grid-template-columns: 1fr; }
   .library-profile > div { border-right: 0; border-bottom: 1px solid var(--line); }
   .result-card { display: block; }

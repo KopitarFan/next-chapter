@@ -7,6 +7,11 @@ type RequestBody = {
   narrators?: string[];
   offset?: number;
   limit?: number;
+  contentFilters?: {
+    fiction?: boolean;
+    nonfiction?: boolean;
+    children?: boolean;
+  };
 };
 
 type GoogleVolume = {
@@ -63,6 +68,14 @@ function inferMoods(description: string, categories: string[]) {
     .filter(([, words]) => words.some((word) => haystack.includes(word)))
     .map(([mood]) => mood)
     .slice(0, 3);
+}
+
+function classifyBook(categories: string[], description: string) {
+  const value = `${categories.join(" ")} ${description}`.toLowerCase();
+  const children = /juvenile|children|young adult|middle grade|picture book/.test(value);
+  const fiction = /fiction|fantasy|mystery|romance|horror|thriller|novel|stories|science fiction/.test(value);
+  const nonfiction = /nonfiction|non-fiction|biography|memoir|history|science|psychology|business|self-help|true crime|philosophy|religion|travel|politics|social science/.test(value);
+  return { children, fiction, nonfiction: nonfiction && !fiction };
 }
 
 async function googleSearch(query: string, startIndex: number, maxResults: number) {
@@ -155,6 +168,11 @@ export async function POST(request: Request) {
     const favoriteGenres = body.genres ?? [];
     const offset = Math.max(0, body.offset ?? 0);
     const limit = Math.min(20, Math.max(5, body.limit ?? 10));
+    const filters = {
+      fiction: body.contentFilters?.fiction ?? true,
+      nonfiction: body.contentFilters?.nonfiction ?? false,
+      children: body.contentFilters?.children ?? false,
+    };
     const queries = [
       favoriteGenres[0] ? `subject:${favoriteGenres[0]}` : "",
       favoriteGenres[1] ? `subject:${favoriteGenres[1]}` : selectedMoods.join(" "),
@@ -173,6 +191,12 @@ export async function POST(request: Request) {
       if (!title || !description || owned.has(normalize(title)) || seen.has(normalize(title))) continue;
       seen.add(normalize(title));
       const categories = info.categories ?? [];
+      const classification = classifyBook(categories, description);
+      if (!filters.children && classification.children) continue;
+      if (!filters.fiction && classification.fiction) continue;
+      if (!filters.nonfiction && classification.nonfiction) continue;
+      if (!classification.fiction && !classification.nonfiction) continue;
+      if (!filters.fiction && !filters.nonfiction) continue;
       const inferredMoods = inferMoods(description, categories);
       const moodScore = inferredMoods.filter((mood) => selectedMoods.includes(mood)).length * 9;
       const genreScore = categories.some((category) =>

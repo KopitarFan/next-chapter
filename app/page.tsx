@@ -315,6 +315,11 @@ export default function Home() {
   const [catalogStatus, setCatalogStatus] = useState<"idle" | "loading" | "live" | "fallback">("idle");
   const [sourceStatus, setSourceStatus] = useState({ google: false, spotify: false });
   const [resultLimit, setResultLimit] = useState(10);
+  const [contentFilters, setContentFilters] = useState({
+    fiction: true,
+    nonfiction: false,
+    children: false,
+  });
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [feedback, setFeedback] = useState<FeedbackEntry[]>([]);
@@ -394,6 +399,7 @@ export default function Home() {
           narrators: tasteSignals.narrators,
           offset,
           limit: resultLimit,
+          contentFilters,
         }),
       });
       if (!response.ok) throw new Error("Catalog unavailable");
@@ -565,7 +571,37 @@ export default function Home() {
                 ))}
               </div>
             </div>
-            <button className="primary reveal" onClick={reveal}>
+            <div className="catalog-gates">
+              <div className="picker-label">
+                <span>CATALOG FILTERS</span>
+                <small>Set the boundaries before we search</small>
+              </div>
+              <div className="toggle-list">
+                {[
+                  { key: "fiction", label: "Fiction", description: "Novels, stories, fantasy, mystery, and more" },
+                  { key: "nonfiction", label: "Non-fiction", description: "History, biography, science, ideas, and more" },
+                  { key: "children", label: "Children’s / Juvenile", description: "Include younger-reader and family titles" },
+                ].map((filter) => {
+                  const key = filter.key as keyof typeof contentFilters;
+                  return (
+                    <button
+                      key={key}
+                      className={contentFilters[key] ? "active" : ""}
+                      role="switch"
+                      aria-checked={contentFilters[key]}
+                      onClick={() => setContentFilters((current) => ({ ...current, [key]: !current[key] }))}
+                    >
+                      <span><strong>{filter.label}</strong><small>{filter.description}</small></span>
+                      <i><b /></i>
+                    </button>
+                  );
+                })}
+              </div>
+              {!contentFilters.fiction && !contentFilters.nonfiction && (
+                <p className="filter-warning">Turn on Fiction or Non-fiction to generate recommendations.</p>
+              )}
+            </div>
+            <button className="primary reveal" onClick={reveal} disabled={!contentFilters.fiction && !contentFilters.nonfiction}>
               Read my taste <span>✦</span>
             </button>
           </div>
@@ -629,9 +665,9 @@ export default function Home() {
                     {book.externalUrl && <a href={book.externalUrl} target="_blank" rel="noreferrer">View title ↗</a>}
                   </div>
                   <div className="feedback-actions" aria-label={`Feedback for ${book.title}`}>
-                    <button onClick={() => giveFeedback(book, "not-interested")}>Not interested</button>
-                    <button onClick={() => giveFeedback(book, "not-now")}>Not for now</button>
-                    <button onClick={() => giveFeedback(book, "already-read")}>Already read</button>
+                    <button onClick={() => giveFeedback(book, "not-interested")}><span>×</span>Not interested</button>
+                    <button onClick={() => giveFeedback(book, "not-now")}><span>◷</span>Not for now</button>
+                    <button onClick={() => giveFeedback(book, "already-read")}><span>✓</span>Already read</button>
                   </div>
                 </div>
               </article>
