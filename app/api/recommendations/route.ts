@@ -74,10 +74,15 @@ function inferMoods(description: string, categories: string[]) {
     .slice(0, 3);
 }
 
-function classifyBook(categories: string[], description: string) {
+function classifyBook(title: string, categories: string[], description: string) {
   const categoryText = categories.join(" ").toLowerCase();
   const descriptionText = description.toLowerCase();
+  const titleText = title.toLowerCase();
   const children = /juvenile|children|young adult|middle grade|picture book/.test(categoryText);
+  const referenceWork = /\bencyclop(?:edia|aedia)\b|\bdictionary\b|\bhandbook\b|\bbibliography\b|\bcritical companion\b|\breader'?s guide\b|\breference guide\b/.test(`${titleText} ${descriptionText}`);
+  if (referenceWork) {
+    return { children, fiction: false, nonfiction: true };
+  }
   const explicitNonfiction = /\bnon[\s-]?fiction\b/.test(categoryText);
   const explicitFiction = !explicitNonfiction && (
     /\bfiction\b|\bfantasy\b|\bmystery\b|\bromance\b|\bhorror\b|\bthriller\b/.test(categoryText)
@@ -228,7 +233,7 @@ export async function POST(request: Request) {
       if (!title || !description || owned.has(normalize(title)) || seen.has(normalize(title))) continue;
       seen.add(normalize(title));
       const categories = info.categories ?? [];
-      const classification = classifyBook(categories, description);
+      const classification = classifyBook(title, categories, description);
       if (!filters.children && classification.children) continue;
       if (!filters.fiction && classification.fiction) continue;
       if (!filters.nonfiction && classification.nonfiction) continue;
