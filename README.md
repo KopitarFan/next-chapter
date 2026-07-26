@@ -1,98 +1,70 @@
-# vinext-starter
+# Next Chapter
 
-A clean full-stack starter running on
-[vinext](https://github.com/cloudflare/vinext), with optional Cloudflare D1 and
-Drizzle support.
+Next Chapter is a private-first audiobook recommendation prototype. It combines
+an exported Audible library with Google Books metadata and optional Spotify
+audiobook enrichment to generate personalized listening recommendations.
 
-## Prerequisites
+Live app: https://next-chapter-listens.friarpuck.chatgpt.site
 
-- Node.js `>=22.13.0`
+## Recommendation signals
 
-## Quick Start
+- Titles, authors, narrators, genres, and completion status from a user-provided
+  Audible CSV or JSON export
+- Current mood, preferred genres, maximum listening length, and fiction/content
+  filters
+- Google Books metadata, ratings, and rating counts
+- Optional Spotify audiobook edition, narrator, duration, and availability data
+- Optional Reddit post-level engagement from relevant public book discussions
+
+## Reddit data use
+
+The optional Reddit integration searches public posts by book title and author
+in a small set of book-focused communities. It reads only:
+
+- Post title
+- Subreddit
+- Permalink
+- Score
+- Comment count
+
+These fields provide a bounded engagement signal and direct links to the
+original discussions. Next Chapter does not post, vote, message users, access
+private account data, reproduce or summarize comment text, profile Reddit
+users, or use Reddit content to train an AI or machine-learning model.
+
+When Reddit credentials are absent, the application provides ordinary links to
+Reddit's own search page without retrieving API data.
+
+## Privacy
+
+Library exports and recommendation feedback are stored for the signed-in user
+in the hosted application's private database, with device-local storage as a
+fallback. Secrets are supplied through hosted runtime environment variables and
+are excluded from source control.
+
+## Local development
+
+Requirements: Node.js 22.13 or newer.
 
 ```bash
 npm install
+cp .env.example .env.local
 npm run dev
+```
+
+Optional integrations are configured through `.env.local`:
+
+```dotenv
+GOOGLE_BOOKS_API_KEY=
+SPOTIFY_CLIENT_ID=
+SPOTIFY_CLIENT_SECRET=
+REDDIT_CLIENT_ID=
+REDDIT_CLIENT_SECRET=
+REDDIT_USER_AGENT=web:next-chapter:v0.1 (by /u/your_reddit_username)
+```
+
+Build the production application with:
+
+```bash
 npm run build
 ```
-
-This starter does not use `wrangler.jsonc`.
-
-## Included Shape
-
-- edit site code under `app/`
-- `.openai/hosting.json` declares optional Sites D1 and R2 bindings
-- `vite.config.ts` simulates declared bindings for local development
-- `db/schema.ts` starts intentionally empty
-- `examples/d1/` contains an optional D1 example surface
-- `drizzle.config.ts` supports local migration generation when needed
-
-## Workspace Auth Headers
-
-OpenAI workspace sites can read the current user's email from
-`oai-authenticated-user-email`.
-
-SIWC-authenticated workspace sites may also receive
-`oai-authenticated-user-full-name` when the user's SIWC profile has a non-empty
-`name` claim. The full-name value is percent-encoded UTF-8 and is accompanied by
-`oai-authenticated-user-full-name-encoding: percent-encoded-utf-8`.
-
-Treat the full name as optional and fall back to email when it is absent:
-
-```tsx
-import { headers } from "next/headers";
-
-export default async function Home() {
-  const requestHeaders = await headers();
-  const email = requestHeaders.get("oai-authenticated-user-email");
-  const encodedFullName = requestHeaders.get("oai-authenticated-user-full-name");
-  const fullName =
-    encodedFullName &&
-    requestHeaders.get("oai-authenticated-user-full-name-encoding") ===
-      "percent-encoded-utf-8"
-      ? decodeURIComponent(encodedFullName)
-      : null;
-
-  const displayName = fullName ?? email;
-  // ...
-}
-```
-
-## Optional Dispatch-Owned ChatGPT Sign-In
-
-Import the ready-to-use helpers from `app/chatgpt-auth.ts` when the site needs
-optional or required ChatGPT sign-in:
-
-- Use `getChatGPTUser()` for optional signed-in UI.
-- Use `requireChatGPTUser(returnTo)` for server-rendered pages that should send
-  anonymous visitors through Sign in with ChatGPT.
-- Use `chatGPTSignInPath(returnTo)` and `chatGPTSignOutPath(returnTo)` for
-  browser links or actions.
-- Pass a same-origin relative `returnTo` path for the destination after sign-in
-  or sign-out. The helper validates and safely encodes it.
-- Mark protected pages with `export const dynamic = "force-dynamic"` because
-  they depend on per-request identity headers.
-
-Dispatch owns `/signin-with-chatgpt`, `/signout-with-chatgpt`, `/callback`, the
-OAuth cookies, and identity header injection. Do not implement app routes for
-those reserved paths. Routes that do not import and call the helper remain
-anonymous-compatible.
-
-SIWC establishes identity only; it does not prove workspace membership. Use the
-Sites hosting platform's access policy controls for workspace-wide restrictions,
-or enforce explicit server-side membership or allowlist checks.
-
-Use SIWC for account pages, user-specific dashboards, saved records, and write
-actions tied to the current ChatGPT user. Leave public content anonymous.
-
-## Useful Commands
-
-- `npm run dev`: start local development
-- `npm run build`: verify the vinext build output
-- `npm test`: build the starter and verify its rendered loading skeleton
-- `npm run db:generate`: generate Drizzle migrations after schema changes
-
-## Learn More
-
-- [vinext Documentation](https://github.com/cloudflare/vinext)
-- [Drizzle D1 Guide](https://orm.drizzle.team/docs/get-started/d1-new)
