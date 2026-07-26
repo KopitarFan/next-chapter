@@ -17,6 +17,19 @@ type Recommendation = {
   rating?: number;
   ratingsCount?: number;
   communityLabel?: string;
+  reddit?: {
+    searchUrl: string;
+    label: string;
+    score: number;
+    discussionCount: number;
+    discussions: Array<{
+      title: string;
+      url: string;
+      subreddit: string;
+      score: number;
+      comments: number;
+    }>;
+  };
 };
 
 type LibraryBook = {
@@ -317,7 +330,7 @@ export default function Home() {
   const [saved, setSaved] = useState<string[]>([]);
   const [liveRecommendations, setLiveRecommendations] = useState<Recommendation[]>([]);
   const [catalogStatus, setCatalogStatus] = useState<"idle" | "loading" | "live" | "fallback">("idle");
-  const [sourceStatus, setSourceStatus] = useState({ google: false, spotify: false });
+  const [sourceStatus, setSourceStatus] = useState({ google: false, spotify: false, reddit: false });
   const [resultLimit, setResultLimit] = useState(10);
   const [contentFilters, setContentFilters] = useState({
     fiction: true,
@@ -489,18 +502,18 @@ export default function Home() {
       if (!response.ok) throw new Error("Catalog unavailable");
       const data = await response.json() as {
         recommendations?: Recommendation[];
-        sources?: { google: boolean; spotify: boolean };
+        sources?: { google: boolean; spotify: boolean; reddit: boolean };
         hasMore?: boolean;
       };
       if (!data.recommendations?.length) throw new Error("No catalog matches");
       setLiveRecommendations((current) => append ? [...current, ...data.recommendations!] : data.recommendations!);
-      setSourceStatus(data.sources ?? { google: true, spotify: false });
+      setSourceStatus(data.sources ?? { google: true, spotify: false, reddit: false });
       setHasMore(data.hasMore ?? false);
       setCatalogStatus("live");
     } catch {
       if (!append) {
         setLiveRecommendations([]);
-        setSourceStatus({ google: false, spotify: false });
+        setSourceStatus({ google: false, spotify: false, reddit: false });
         setCatalogStatus("fallback");
       } else {
         setHasMore(false);
@@ -739,6 +752,7 @@ export default function Home() {
               <span>
                 Live discovery from Google Books
                 {sourceStatus.spotify ? " · Audiobook editions enriched by Spotify" : " · Spotify enrichment awaiting credentials"}
+                {sourceStatus.reddit ? " · Reddit reader signal active" : " · Reddit discussion links ready"}
               </span>
             )}
             {catalogStatus === "fallback" && <span>Live search is temporarily unavailable · Showing the curated fallback catalog</span>}
@@ -767,6 +781,30 @@ export default function Home() {
                       <strong>—</strong><p>No reliable consensus</p><small>Limited rating data</small>
                     </div>
                   ) : null}
+                  {book.reddit && (
+                    <div className={`reddit-signal ${book.reddit.discussions.length ? "active" : ""}`}>
+                      <div className="reddit-signal-head">
+                        <span><b>r/</b> Reader signal</span>
+                        {book.reddit.discussions.length > 0 && (
+                          <small>{book.reddit.discussionCount} relevant threads · {book.reddit.score.toFixed(1)} signal</small>
+                        )}
+                      </div>
+                      <p>{book.reddit.label}</p>
+                      {book.reddit.discussions.length > 0 && (
+                        <div className="reddit-discussions">
+                          {book.reddit.discussions.map((discussion) => (
+                            <a href={discussion.url} target="_blank" rel="noreferrer" key={discussion.url}>
+                              <span>{discussion.title}</span>
+                              <small>r/{discussion.subreddit} · {discussion.score} votes · {discussion.comments} comments</small>
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                      <a className="reddit-search" href={book.reddit.searchUrl} target="_blank" rel="noreferrer">
+                        {book.reddit.discussions.length ? "See more on Reddit ↗" : "Search this book on Reddit ↗"}
+                      </a>
+                    </div>
+                  )}
                   <p className="reason">{book.description}</p>
                   {library.length > 0 && (
                     <p className="library-reason">
@@ -839,7 +877,7 @@ export default function Home() {
           </div>
           <div className="transparency">
             <span>HOW THIS WORKS</span>
-            <p>Next Chapter searches Google Books using your strongest library genres, removes recognized owned titles, and scores the results against your mood and taste signals. When Spotify credentials are configured, matching audiobook editions gain narrator, listening-length, and availability data.</p>
+            <p>Next Chapter searches Google Books using your strongest library genres, removes recognized owned titles, and scores the results against your mood and taste signals. Spotify can enrich audiobook editions. Reddit’s influence uses only relevant thread engagement and links you to the original discussions; comment text is not copied, summarized, or used to train a model.</p>
           </div>
         </section>
       )}

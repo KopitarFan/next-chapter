@@ -183,6 +183,18 @@ h2 { font-size: clamp(38px, 5vw, 66px); line-height: 1; letter-spacing: -.045em;
 .community-rating small { color: var(--lime); font-size: 8px; text-align: right; }
 .community-rating.muted { border-color: var(--line); background: rgba(255,255,255,.02); }
 .community-rating.muted strong, .community-rating.muted small { color: #65667d; }
+.reddit-signal { margin: 10px 0 14px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.018); }
+.reddit-signal.active { border-color: rgba(255,118,112,.24); background: rgba(255,118,112,.035); }
+.reddit-signal-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.reddit-signal-head > span { color: #c8c6d7; font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.reddit-signal-head b { color: var(--coral); }
+.reddit-signal-head small { color: #777991; font-size: 8px; text-align: right; }
+.reddit-signal > p { margin: 7px 0 9px; color: #aaa9bf; font-size: 10px; }
+.reddit-discussions { display: grid; gap: 6px; margin-bottom: 9px; }
+.reddit-discussions a { display: block; padding: 8px; border-radius: 8px; background: rgba(255,255,255,.025); text-decoration: none; }
+.reddit-discussions a span { display: block; color: #d7d5e2; font-size: 9px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reddit-discussions a small { display: block; color: #74758e; font-size: 7px; margin-top: 4px; }
+.reddit-search { color: var(--coral); font-size: 9px; text-decoration: none; }
 .reason { color: #c8c6d7; font-size: 12px; line-height: 1.55; min-height: 57px; }
 .library-reason { color: var(--lavender); font-size: 10px; line-height: 1.5; border-left: 2px solid var(--lime); padding-left: 9px; }
 .pills { display: flex; gap: 6px; flex-wrap: wrap; margin: 16px 0; }
