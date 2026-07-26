@@ -318,7 +318,7 @@ export async function POST(request: Request) {
     const selectedMoods = body.moods ?? [];
     const favoriteGenres = body.genres ?? [];
     const offset = Math.max(0, body.offset ?? 0);
-    const limit = Math.min(20, Math.max(5, body.limit ?? 10));
+    const limit = Math.min(50, Math.max(5, body.limit ?? 10));
     const filters = {
       fiction: body.contentFilters?.fiction ?? true,
       nonfiction: body.contentFilters?.nonfiction ?? false,
