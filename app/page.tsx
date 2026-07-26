@@ -378,6 +378,17 @@ export default function Home() {
     );
   }
 
+  function changeContentFilter(key: keyof typeof contentFilters) {
+    setContentFilters((current) => ({ ...current, [key]: !current[key] }));
+    setLiveRecommendations([]);
+    setCatalogStatus("idle");
+    setHasMore(true);
+    if (step === "results") {
+      setStep("taste");
+      requestAnimationFrame(() => document.querySelector("#recommender")?.scrollIntoView({ behavior: "smooth" }));
+    }
+  }
+
   function begin() {
     setStep("taste");
     requestAnimationFrame(() => document.querySelector("#recommender")?.scrollIntoView({ behavior: "smooth" }));
@@ -594,7 +605,7 @@ export default function Home() {
                       className={contentFilters[key] ? "active" : ""}
                       role="switch"
                       aria-checked={contentFilters[key]}
-                      onClick={() => setContentFilters((current) => ({ ...current, [key]: !current[key] }))}
+                      onClick={() => changeContentFilter(key)}
                     >
                       <span><strong>{filter.label}</strong><small>{filter.description}</small></span>
                       <i><b /></i>
