@@ -11,6 +11,9 @@ type Recommendation = {
   mood: string[];
   description: string;
   accent: string;
+  score?: number;
+  source?: string;
+  externalUrl?: string;
 };
 
 type LibraryBook = {
@@ -285,6 +288,9 @@ export default function Home() {
   const [library, setLibrary] = useState<LibraryBook[]>([]);
   const [importError, setImportError] = useState("");
   const [saved, setSaved] = useState<string[]>([]);
+  const [liveRecommendations, setLiveRecommendations] = useState<Recommendation[]>([]);
+  const [catalogStatus, setCatalogStatus] = useState<"idle" | "loading" | "live" | "fallback">("idle");
+  const [sourceStatus, setSourceStatus] = useState({ google: false, spotify: false });
 
   const tasteSignals = useMemo(() => ({
     authors: topSignals(library, "authors"),
@@ -335,9 +341,38 @@ export default function Home() {
     requestAnimationFrame(() => document.querySelector("#recommender")?.scrollIntoView({ behavior: "smooth" }));
   }
 
-  function reveal() {
+  async function reveal() {
+    setCatalogStatus("loading");
     setStep("results");
     requestAnimationFrame(() => document.querySelector("#results")?.scrollIntoView({ behavior: "smooth" }));
+    try {
+      const response = await fetch("/api/recommendations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lastBook,
+          moods,
+          maxHours,
+          ownedTitles: library.map((book) => book.title),
+          genres: tasteSignals.genres,
+          authors: tasteSignals.authors,
+          narrators: tasteSignals.narrators,
+        }),
+      });
+      if (!response.ok) throw new Error("Catalog unavailable");
+      const data = await response.json() as {
+        recommendations?: Recommendation[];
+        sources?: { google: boolean; spotify: boolean };
+      };
+      if (!data.recommendations?.length) throw new Error("No catalog matches");
+      setLiveRecommendations(data.recommendations);
+      setSourceStatus(data.sources ?? { google: true, spotify: false });
+      setCatalogStatus("live");
+    } catch {
+      setLiveRecommendations([]);
+      setSourceStatus({ google: false, spotify: false });
+      setCatalogStatus("fallback");
+    }
   }
 
   return (
@@ -480,8 +515,19 @@ export default function Home() {
             </div>
             <button className="text-button" onClick={() => setStep("taste")}>Adjust your taste ↗</button>
           </div>
+          <div className={`catalog-status ${catalogStatus}`}>
+            <i />
+            {catalogStatus === "loading" && <span>Searching live book and audiobook catalogs…</span>}
+            {catalogStatus === "live" && (
+              <span>
+                Live discovery from Google Books
+                {sourceStatus.spotify ? " · Audiobook editions enriched by Spotify" : " · Spotify enrichment awaiting credentials"}
+              </span>
+            )}
+            {catalogStatus === "fallback" && <span>Live search is temporarily unavailable · Showing the curated fallback catalog</span>}
+          </div>
           <div className="result-grid">
-            {ranked.slice(0, 10).map((book, index) => (
+            {(liveRecommendations.length ? liveRecommendations : ranked).slice(0, 10).map((book, index) => (
               <article className={`result-card ${index === 0 ? "winner" : ""}`} key={book.title}>
                 {index === 0 && <span className="best">BEST MATCH</span>}
                 <div className={`mini-cover ${book.accent}`}>
@@ -504,21 +550,25 @@ export default function Home() {
                   )}
                   <div className="pills">
                     {book.mood.slice(0, 2).map((mood) => <span key={mood}>{mood}</span>)}
-                    <span>{book.hours}h</span>
+                    {book.hours > 0 && <span>{book.hours}h</span>}
+                    {book.source && <span>{book.source}</span>}
                   </div>
-                  <button
-                    className={saved.includes(book.title) ? "saved" : ""}
-                    onClick={() => setSaved((items) => items.includes(book.title) ? items.filter((x) => x !== book.title) : [...items, book.title])}
-                  >
-                    {saved.includes(book.title) ? "Saved to shortlist ✓" : "Save to shortlist +"}
-                  </button>
+                  <div className="result-actions">
+                    <button
+                      className={saved.includes(book.title) ? "saved" : ""}
+                      onClick={() => setSaved((items) => items.includes(book.title) ? items.filter((x) => x !== book.title) : [...items, book.title])}
+                    >
+                      {saved.includes(book.title) ? "Saved ✓" : "Shortlist +"}
+                    </button>
+                    {book.externalUrl && <a href={book.externalUrl} target="_blank" rel="noreferrer">View title ↗</a>}
+                  </div>
                 </div>
               </article>
             ))}
           </div>
           <div className="transparency">
             <span>HOW THIS WORKS</span>
-            <p>This prototype now reads titles, authors, narrators, genres, and completion signals from common OpenAudible CSV/JSON exports. It removes books you already own and blends your library affinities with tonight’s mood and preferred length. The catalog itself is still curated rather than live.</p>
+            <p>Next Chapter searches Google Books using your latest listen and strongest library genres, removes recognized owned titles, and scores the results against your mood and taste signals. When Spotify credentials are configured, matching audiobook editions gain narrator, listening-length, and availability data.</p>
           </div>
         </section>
       )}
