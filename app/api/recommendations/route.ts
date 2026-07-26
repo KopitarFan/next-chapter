@@ -1,5 +1,4 @@
 type RequestBody = {
-  lastBook?: string;
   moods?: string[];
   maxHours?: number;
   ownedTitles?: string[];
@@ -152,9 +151,9 @@ export async function POST(request: Request) {
     const selectedMoods = body.moods ?? [];
     const favoriteGenres = body.genres ?? [];
     const queries = [
-      body.lastBook ? `"${body.lastBook}" similar books` : "",
       favoriteGenres[0] ? `subject:${favoriteGenres[0]}` : "",
       favoriteGenres[1] ? `subject:${favoriteGenres[1]}` : selectedMoods.join(" "),
+      selectedMoods.length ? selectedMoods.join(" ") : "award winning fiction",
     ].filter(Boolean);
 
     const results = await Promise.allSettled(queries.map(googleSearch));

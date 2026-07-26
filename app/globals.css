@@ -80,6 +80,7 @@ h1 em { color: var(--lavender); font-style: normal; font-weight: 450; }
 h2 { font-size: clamp(38px, 5vw, 66px); line-height: 1; letter-spacing: -.045em; margin: 0 0 16px; }
 .section-heading > p:last-child { color: var(--muted); font-size: 15px; }
 .input-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 18px; }
+.input-grid.library-only { grid-template-columns: minmax(0, 760px); }
 .field, .upload { min-height: 150px; border: 1px solid var(--line); border-radius: 20px; background: var(--panel); padding: 25px; }
 .field > span { display: block; font-size: 10px; color: var(--lavender); text-transform: uppercase; letter-spacing: .14em; }
 .field input { display: block; width: 100%; border: 0; border-bottom: 1px solid rgba(184,169,255,.28); background: transparent; color: white; font-size: 25px; outline: none; padding: 18px 0 12px; }

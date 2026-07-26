@@ -262,11 +262,10 @@ function topSignals(library: LibraryBook[], field: "authors" | "narrators" | "ge
   return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([value]) => value);
 }
 
-function scoreBook(book: Recommendation, moods: string[], maxHours: number, lastBook: string, library: LibraryBook[]) {
+function scoreBook(book: Recommendation, moods: string[], maxHours: number, library: LibraryBook[]) {
   const moodScore = book.mood.filter((m) => moods.includes(m)).length * 12;
   const lengthScore = book.hours <= maxHours ? 9 : Math.max(-10, 9 - (book.hours - maxHours) * 2);
-  const titleSeed = [...lastBook].reduce((sum, char) => sum + char.charCodeAt(0), 0);
-  const affinity = (titleSeed + [...book.title].reduce((sum, char) => sum + char.charCodeAt(0), 0)) % 11;
+  const affinity = [...book.title].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 11;
   const favoriteAuthors = topSignals(library, "authors", 6).map((item) => item.toLowerCase());
   const favoriteNarrators = topSignals(library, "narrators", 6).map((item) => item.toLowerCase());
   const favoriteGenres = topSignals(library, "genres", 8).map((item) => item.toLowerCase());
@@ -280,7 +279,6 @@ function scoreBook(book: Recommendation, moods: string[], maxHours: number, last
 
 export default function Home() {
   const [step, setStep] = useState<"welcome" | "taste" | "results">("welcome");
-  const [lastBook, setLastBook] = useState("");
   const [moods, setMoods] = useState<string[]>(["immersive", "clever"]);
   const [maxHours, setMaxHours] = useState(16);
   const [libraryCount, setLibraryCount] = useState(0);
@@ -303,9 +301,9 @@ export default function Home() {
     () =>
       catalog
         .filter((book) => !library.some((owned) => owned.title.toLowerCase() === book.title.toLowerCase()))
-        .map((book) => ({ ...book, score: scoreBook(book, moods, maxHours, lastBook, library) }))
+        .map((book) => ({ ...book, score: scoreBook(book, moods, maxHours, library) }))
         .sort((a, b) => b.score - a.score),
-    [lastBook, moods, maxHours, library],
+    [moods, maxHours, library],
   );
 
   function importLibrary(event: ChangeEvent<HTMLInputElement>) {
@@ -350,7 +348,6 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          lastBook,
           moods,
           maxHours,
           ownedTitles: library.map((book) => book.title),
@@ -396,8 +393,8 @@ export default function Home() {
           <p className="eyebrow"><span>✦</span> Your personal listening oracle</p>
           <h1>Your next great listen is <em>already waiting.</em></h1>
           <p className="lede">
-            Tell us what you just finished. We’ll read the signals in your library,
-            match your mood, and surface the audiobook that belongs in your ears next.
+            Bring your listening history. We’ll read the signals in your library,
+            match tonight’s mood, and surface the audiobook that belongs in your ears next.
           </p>
           <button className="primary" onClick={begin}>Find my next listen <span>→</span></button>
           <p className="microcopy">No account needed · Your library stays on this device</p>
@@ -428,29 +425,19 @@ export default function Home() {
 
       <section className="stats-strip">
         <div><strong>{libraryCount || "—"}</strong><span>Titles in your library</span></div>
-        <div><strong>{lastBook ? "1" : "—"}</strong><span>Recently finished</span></div>
+        <div><strong>{tasteSignals.finished || "—"}</strong><span>Finished titles detected</span></div>
         <div><strong>{moods.length}</strong><span>Taste signals selected</span></div>
         <div className="ready"><i /><span>{libraryName ? `${libraryName} ready` : "Ready when you are"}</span></div>
       </section>
 
       <section id="recommender" className="recommender">
         <div className="section-heading">
-          <p className="eyebrow"><span>01</span> Start with what you know</p>
-          <h2>What did you just finish?</h2>
-          <p>The title gives us a strong first signal. Your library makes it sharper.</p>
+          <p className="eyebrow"><span>01</span> Bring your listening history</p>
+          <h2>Let your library do the talking.</h2>
+          <p>Your authors, narrators, genres, and completed books create a much richer taste signal.</p>
         </div>
 
-        <div className="input-grid">
-          <label className="field">
-            <span>Latest audiobook</span>
-            <input
-              value={lastBook}
-              onChange={(event) => setLastBook(event.target.value)}
-              placeholder="e.g. Project Hail Mary"
-              aria-label="Latest audiobook title"
-            />
-            <small>Title and author work best</small>
-          </label>
+        <div className="input-grid library-only">
           <label className="upload">
             <input type="file" accept=".csv,.json,.txt" onChange={importLibrary} />
             <span className="upload-icon">↥</span>
@@ -499,7 +486,7 @@ export default function Home() {
                 </button>
               ))}
             </div>
-            <button className="primary reveal" onClick={reveal} disabled={!lastBook.trim()}>
+            <button className="primary reveal" onClick={reveal}>
               Read my taste <span>✦</span>
             </button>
           </div>
@@ -568,7 +555,7 @@ export default function Home() {
           </div>
           <div className="transparency">
             <span>HOW THIS WORKS</span>
-            <p>Next Chapter searches Google Books using your latest listen and strongest library genres, removes recognized owned titles, and scores the results against your mood and taste signals. When Spotify credentials are configured, matching audiobook editions gain narrator, listening-length, and availability data.</p>
+            <p>Next Chapter searches Google Books using your strongest library genres, removes recognized owned titles, and scores the results against your mood and taste signals. When Spotify credentials are configured, matching audiobook editions gain narrator, listening-length, and availability data.</p>
           </div>
         </section>
       )}
