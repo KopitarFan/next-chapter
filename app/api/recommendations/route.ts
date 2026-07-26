@@ -5,6 +5,8 @@ type RequestBody = {
   genres?: string[];
   authors?: string[];
   narrators?: string[];
+  offset?: number;
+  limit?: number;
 };
 
 type GoogleVolume = {
@@ -63,12 +65,13 @@ function inferMoods(description: string, categories: string[]) {
     .slice(0, 3);
 }
 
-async function googleSearch(query: string) {
+async function googleSearch(query: string, startIndex: number, maxResults: number) {
   const params = new URLSearchParams({
     q: query,
     printType: "books",
     langRestrict: "en",
-    maxResults: "20",
+    maxResults: String(Math.min(40, Math.max(5, maxResults))),
+    startIndex: String(Math.max(0, startIndex)),
     orderBy: "relevance",
   });
   if (process.env.GOOGLE_BOOKS_API_KEY) params.set("key", process.env.GOOGLE_BOOKS_API_KEY);
@@ -150,13 +153,15 @@ export async function POST(request: Request) {
     const owned = new Set((body.ownedTitles ?? []).map(normalize));
     const selectedMoods = body.moods ?? [];
     const favoriteGenres = body.genres ?? [];
+    const offset = Math.max(0, body.offset ?? 0);
+    const limit = Math.min(20, Math.max(5, body.limit ?? 10));
     const queries = [
       favoriteGenres[0] ? `subject:${favoriteGenres[0]}` : "",
       favoriteGenres[1] ? `subject:${favoriteGenres[1]}` : selectedMoods.join(" "),
       selectedMoods.length ? selectedMoods.join(" ") : "award winning fiction",
     ].filter(Boolean);
 
-    const results = await Promise.allSettled(queries.map(googleSearch));
+    const results = await Promise.allSettled(queries.map((query) => googleSearch(query, offset, limit)));
     const volumes = results.flatMap((result) => result.status === "fulfilled" ? result.value : []);
     const seen = new Set<string>();
     const candidates: Candidate[] = [];
@@ -193,10 +198,10 @@ export async function POST(request: Request) {
       });
     }
 
-    const initial = candidates.sort((a, b) => b.score - a.score).slice(0, 10);
+    const initial = candidates.sort((a, b) => b.score - a.score).slice(0, limit);
     const token = await spotifyToken();
     const enriched = token
-      ? await Promise.all(initial.map((candidate) => spotifyEnrich(candidate, token)))
+      ? await Promise.all(initial.map((candidate, index) => index < 10 ? spotifyEnrich(candidate, token) : candidate))
       : initial;
     enriched.sort((a, b) => b.score - a.score);
 
@@ -206,6 +211,7 @@ export async function POST(request: Request) {
         google: true,
         spotify: Boolean(token),
       },
+      hasMore: enriched.length >= limit,
     });
   } catch (error) {
     return Response.json(

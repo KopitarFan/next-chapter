@@ -24,6 +24,13 @@ type LibraryBook = {
   finished: boolean;
 };
 
+type FeedbackKind = "not-interested" | "not-now" | "already-read";
+
+type FeedbackEntry = {
+  book: Recommendation;
+  kind: FeedbackKind;
+};
+
 const catalog: Recommendation[] = [
   {
     title: "The Will of the Many",
@@ -307,6 +314,10 @@ export default function Home() {
   const [liveRecommendations, setLiveRecommendations] = useState<Recommendation[]>([]);
   const [catalogStatus, setCatalogStatus] = useState<"idle" | "loading" | "live" | "fallback">("idle");
   const [sourceStatus, setSourceStatus] = useState({ google: false, spotify: false });
+  const [resultLimit, setResultLimit] = useState(10);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
+  const [feedback, setFeedback] = useState<FeedbackEntry[]>([]);
 
   const tasteSignals = useMemo(() => ({
     authors: topSignals(library, "authors"),
@@ -363,10 +374,9 @@ export default function Home() {
     requestAnimationFrame(() => document.querySelector("#recommender")?.scrollIntoView({ behavior: "smooth" }));
   }
 
-  async function reveal() {
-    setCatalogStatus("loading");
-    setStep("results");
-    requestAnimationFrame(() => document.querySelector("#results")?.scrollIntoView({ behavior: "smooth" }));
+  async function fetchRecommendations(offset: number, append: boolean) {
+    if (append) setLoadingMore(true);
+    else setCatalogStatus("loading");
     try {
       const response = await fetch("/api/recommendations", {
         method: "POST",
@@ -374,26 +384,58 @@ export default function Home() {
         body: JSON.stringify({
           moods,
           maxHours,
-          ownedTitles: library.map((book) => book.title),
+          ownedTitles: [
+            ...library.map((book) => book.title),
+            ...feedback.map((entry) => entry.book.title),
+            ...(append ? liveRecommendations.map((book) => book.title) : []),
+          ],
           genres: [...new Set([...genres, ...tasteSignals.genres])],
           authors: tasteSignals.authors,
           narrators: tasteSignals.narrators,
+          offset,
+          limit: resultLimit,
         }),
       });
       if (!response.ok) throw new Error("Catalog unavailable");
       const data = await response.json() as {
         recommendations?: Recommendation[];
         sources?: { google: boolean; spotify: boolean };
+        hasMore?: boolean;
       };
       if (!data.recommendations?.length) throw new Error("No catalog matches");
-      setLiveRecommendations(data.recommendations);
+      setLiveRecommendations((current) => append ? [...current, ...data.recommendations!] : data.recommendations!);
       setSourceStatus(data.sources ?? { google: true, spotify: false });
+      setHasMore(data.hasMore ?? false);
       setCatalogStatus("live");
     } catch {
-      setLiveRecommendations([]);
-      setSourceStatus({ google: false, spotify: false });
-      setCatalogStatus("fallback");
+      if (!append) {
+        setLiveRecommendations([]);
+        setSourceStatus({ google: false, spotify: false });
+        setCatalogStatus("fallback");
+      } else {
+        setHasMore(false);
+      }
+    } finally {
+      setLoadingMore(false);
     }
+  }
+
+  async function reveal() {
+    setStep("results");
+    requestAnimationFrame(() => document.querySelector("#results")?.scrollIntoView({ behavior: "smooth" }));
+    await fetchRecommendations(0, false);
+  }
+
+  function giveFeedback(book: Recommendation, kind: FeedbackKind) {
+    setFeedback((current) => [...current, { book, kind }]);
+    setLiveRecommendations((current) => current.filter((item) => item.title !== book.title));
+  }
+
+  function undoFeedback(index: number) {
+    const entry = feedback[index];
+    if (!entry) return;
+    setLiveRecommendations((current) => [entry.book, ...current]);
+    setFeedback((current) => current.filter((_, itemIndex) => itemIndex !== index));
   }
 
   return (
@@ -551,7 +593,7 @@ export default function Home() {
             {catalogStatus === "fallback" && <span>Live search is temporarily unavailable · Showing the curated fallback catalog</span>}
           </div>
           <div className="result-grid">
-            {(liveRecommendations.length ? liveRecommendations : ranked).slice(0, 10).map((book, index) => (
+            {(liveRecommendations.length ? liveRecommendations : ranked.slice(0, 10)).map((book, index) => (
               <article className={`result-card ${index === 0 ? "winner" : ""}`} key={book.title}>
                 {index === 0 && <span className="best">BEST MATCH</span>}
                 <div className={`mini-cover ${book.accent}`}>
@@ -586,9 +628,52 @@ export default function Home() {
                     </button>
                     {book.externalUrl && <a href={book.externalUrl} target="_blank" rel="noreferrer">View title ↗</a>}
                   </div>
+                  <div className="feedback-actions" aria-label={`Feedback for ${book.title}`}>
+                    <button onClick={() => giveFeedback(book, "not-interested")}>Not interested</button>
+                    <button onClick={() => giveFeedback(book, "not-now")}>Not for now</button>
+                    <button onClick={() => giveFeedback(book, "already-read")}>Already read</button>
+                  </div>
                 </div>
               </article>
             ))}
+          </div>
+          {feedback.length > 0 && (
+            <div className="feedback-history">
+              <span>RECENT FEEDBACK</span>
+              <div>
+                {feedback.slice(-3).map((entry, index) => {
+                  const actualIndex = Math.max(0, feedback.length - 3) + index;
+                  return (
+                    <p key={`${entry.book.title}-${actualIndex}`}>
+                      <b>{entry.book.title}</b>
+                      <small>{entry.kind.replaceAll("-", " ")}</small>
+                      <button onClick={() => undoFeedback(actualIndex)}>Undo</button>
+                    </p>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div className="load-more">
+            <div>
+              <span>More recommendations</span>
+              <small>Keep your current filters and skip everything you’ve dismissed.</small>
+            </div>
+            <label>
+              <span>Fetch</span>
+              <select value={resultLimit} onChange={(event) => setResultLimit(Number(event.target.value))}>
+                <option value="5">5</option>
+                <option value="10">10</option>
+                <option value="20">20</option>
+              </select>
+            </label>
+            <button
+              onClick={() => fetchRecommendations(liveRecommendations.length + feedback.length, true)}
+              disabled={loadingMore || !hasMore || catalogStatus !== "live"}
+            >
+              {loadingMore ? "Searching…" : hasMore ? `Find ${resultLimit} more` : "No more matches"}
+              <span>→</span>
+            </button>
           </div>
           <div className="transparency">
             <span>HOW THIS WORKS</span>
