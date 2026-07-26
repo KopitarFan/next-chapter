@@ -82,6 +82,106 @@ const catalog: Recommendation[] = [
     description: "A propulsive literary thriller about ambition, identity, and a lie that becomes impossible to contain.",
     accent: "coral",
   },
+  {
+    title: "Piranesi",
+    author: "Susanna Clarke",
+    narrator: "Chiwetel Ejiofor",
+    hours: 6.8,
+    genre: "Literary fantasy",
+    mood: ["atmospheric", "thoughtful", "immersive"],
+    description: "A haunting puzzle-box of a novel set inside an endless house filled with statues, tides, and secrets.",
+    accent: "blue",
+  },
+  {
+    title: "Tomorrow, and Tomorrow, and Tomorrow",
+    author: "Gabrielle Zevin",
+    narrator: "Jennifer Kim & Julian Cihi",
+    hours: 13.9,
+    genre: "Literary fiction",
+    mood: ["thoughtful", "hopeful", "immersive"],
+    description: "A moving story of friendship, creative obsession, and the games people build together across decades.",
+    accent: "violet",
+  },
+  {
+    title: "The Spear Cuts Through Water",
+    author: "Simon Jimenez",
+    narrator: "Joel de la Fuente",
+    hours: 16.8,
+    genre: "Epic fantasy",
+    mood: ["immersive", "atmospheric", "surprising"],
+    description: "A formally daring, deeply human epic about two warriors escorting a fallen god across a broken land.",
+    accent: "coral",
+  },
+  {
+    title: "A Gentleman in Moscow",
+    author: "Amor Towles",
+    narrator: "Nicholas Guy Smith",
+    hours: 17.8,
+    genre: "Historical fiction",
+    mood: ["witty", "hopeful", "thoughtful"],
+    description: "An elegant, warmhearted life unfolds inside a grand hotel while history reshapes the world outside.",
+    accent: "gold",
+  },
+  {
+    title: "Remarkably Bright Creatures",
+    author: "Shelby Van Pelt",
+    narrator: "Marin Ireland & Michael Urie",
+    hours: 11.3,
+    genre: "Contemporary fiction",
+    mood: ["hopeful", "witty", "thoughtful"],
+    description: "A grieving aquarium cleaner and a remarkably observant octopus untangle an old disappearance.",
+    accent: "lime",
+  },
+  {
+    title: "Dungeon Crawler Carl",
+    author: "Matt Dinniman",
+    narrator: "Jeff Hays",
+    hours: 13.3,
+    genre: "Science fantasy",
+    mood: ["witty", "tense", "immersive"],
+    description: "A spectacularly performed, darkly funny survival adventure built for listeners who want momentum.",
+    accent: "coral",
+  },
+  {
+    title: "An Immense World",
+    author: "Ed Yong",
+    narrator: "Ed Yong",
+    hours: 14.2,
+    genre: "Science",
+    mood: ["thoughtful", "surprising", "hopeful"],
+    description: "A vivid tour through the radically different sensory worlds experienced by the animals around us.",
+    accent: "blue",
+  },
+  {
+    title: "The Wager",
+    author: "David Grann",
+    narrator: "Dion Graham",
+    hours: 8.5,
+    genre: "Narrative history",
+    mood: ["tense", "immersive", "surprising"],
+    description: "Shipwreck, mutiny, endurance, and competing versions of truth collide in a gripping maritime history.",
+    accent: "gold",
+  },
+  {
+    title: "Babel",
+    author: "R. F. Kuang",
+    narrator: "Chris Lew Kum Hoi & Billie Fulford-Brown",
+    hours: 21.8,
+    genre: "Historical fantasy",
+    mood: ["clever", "immersive", "provocative"],
+    description: "Language becomes literal power in a dark-academia epic about translation, empire, and resistance.",
+    accent: "violet",
+  },
+  {
+    title: "The Thursday Murder Club",
+    author: "Richard Osman",
+    narrator: "Lesley Manville",
+    hours: 12.4,
+    genre: "Mystery",
+    mood: ["witty", "clever", "hopeful"],
+    description: "Four irrepressible retirement-village friends apply their considerable talents to a fresh murder.",
+    accent: "lime",
+  },
 ];
 
 const moodOptions = ["immersive", "clever", "hopeful", "atmospheric", "witty", "tense"];
@@ -376,12 +476,12 @@ export default function Home() {
           <div className="results-top">
             <div>
               <p className="eyebrow"><span>✦</span> Your listening shortlist</p>
-              <h2>Three books. One clear favorite.</h2>
+              <h2>Ten possibilities. One clear favorite.</h2>
             </div>
             <button className="text-button" onClick={() => setStep("taste")}>Adjust your taste ↗</button>
           </div>
           <div className="result-grid">
-            {ranked.slice(0, 3).map((book, index) => (
+            {ranked.slice(0, 10).map((book, index) => (
               <article className={`result-card ${index === 0 ? "winner" : ""}`} key={book.title}>
                 {index === 0 && <span className="best">BEST MATCH</span>}
                 <div className={`mini-cover ${book.accent}`}>
