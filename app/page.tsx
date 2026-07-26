@@ -329,39 +329,71 @@ export default function Home() {
   const [hasMore, setHasMore] = useState(true);
   const [feedback, setFeedback] = useState<FeedbackEntry[]>([]);
   const [storageReady, setStorageReady] = useState(false);
+  const [persistenceMode, setPersistenceMode] = useState<"account" | "device">("device");
 
   useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(storageKey);
-      if (stored) {
-        const state = JSON.parse(stored) as {
+    let active = true;
+    async function restoreState() {
+      try {
+        let state: {
           library?: LibraryBook[];
           libraryName?: string;
           feedback?: FeedbackEntry[];
           saved?: string[];
-        };
+        } | null = null;
+        const response = await fetch("/api/state");
+        if (response.ok) {
+          const remote = await response.json() as { state?: typeof state };
+          state = remote.state ?? null;
+          setPersistenceMode("account");
+        }
+        if (!state) {
+          const stored = window.localStorage.getItem(storageKey);
+          state = stored ? JSON.parse(stored) : null;
+        }
+        if (!active || !state) return;
         const restoredLibrary = Array.isArray(state.library) ? state.library : [];
         setLibrary(restoredLibrary);
         setLibraryCount(restoredLibrary.length);
         setLibraryName(state.libraryName ?? "");
         setFeedback(Array.isArray(state.feedback) ? state.feedback : []);
         setSaved(Array.isArray(state.saved) ? state.saved : []);
+      } catch {
+        window.localStorage.removeItem(storageKey);
+      } finally {
+        if (active) setStorageReady(true);
       }
-    } catch {
-      window.localStorage.removeItem(storageKey);
-    } finally {
-      setStorageReady(true);
     }
+    void restoreState();
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
     if (!storageReady) return;
-    window.localStorage.setItem(storageKey, JSON.stringify({
+    const state = {
       library,
       libraryName,
       feedback,
       saved,
-    }));
+    };
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(state));
+    } catch {
+      // Account persistence remains authoritative when browser storage is unavailable.
+    }
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch("/api/state", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(state),
+        });
+        if (response.ok) setPersistenceMode("account");
+      } catch {
+        setPersistenceMode("device");
+      }
+    }, 500);
+    return () => window.clearTimeout(timer);
   }, [storageReady, library, libraryName, feedback, saved]);
 
   const tasteSignals = useMemo(() => ({
@@ -498,6 +530,7 @@ export default function Home() {
 
   function forgetSavedData() {
     window.localStorage.removeItem(storageKey);
+    void fetch("/api/state", { method: "DELETE" });
     setLibrary([]);
     setLibraryCount(0);
     setLibraryName("");
@@ -602,7 +635,7 @@ export default function Home() {
               </div>
             </div>
             <div className="local-save-note">
-              <span><i /> Library and feedback saved on this device</span>
+              <span><i /> Library and feedback saved to this {persistenceMode === "account" ? "account" : "device"}</span>
               <button onClick={forgetSavedData}>Forget saved data</button>
             </div>
           </>
